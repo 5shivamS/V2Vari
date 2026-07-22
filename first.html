@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VARITHON 2026 - Offline Wari Safety System</title>
+    <!-- Embedded QR Generator Library (Offline ready once loaded) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --accent: #ff9800;
+            --text-color: #e0e0e0;
+            --green: #4caf50;
+            --yellow: #ffeb3b;
+            --red: #f44336;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1, h2, h3 {
+            color: var(--accent);
+            margin-top: 0;
+        }
+
+        .header-bar {
+            border-bottom: 2px solid var(--accent);
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .status-badge {
+            background: #333;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            border: 1px solid var(--accent);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            border: 1px solid #333;
+        }
+
+        input, select, button {
+            width: 100%;
+            padding: 10px;
+            margin: 6px 0 14px 0;
+            border-radius: 4px;
+            border: 1px solid #444;
+            background: #2a2a2a;
+            color: #fff;
+            box-sizing: border-box;
+        }
+
+        button {
+            background: var(--accent);
+            color: #000;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+            transition: 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        /* Module 1: Health Tag */
+        #qrcode {
+            background: white;
+            padding: 10px;
+            display: inline-block;
+            margin-top: 10px;
+            border-radius: 4px;
+        }
+
+        /* Module 2: LoRa Mesh */
+        .mesh-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 15px 0;
+            background: #282828;
+            padding: 10px;
+            border-radius: 6px;
+        }
+
+        .node {
+            padding: 8px 12px;
+            background: #444;
+            border-radius: 4px;
+            text-align: center;
+            font-size: 0.8em;
+        }
+
+        .node.active {
+            background: var(--accent);
+            color: #000;
+            font-weight: bold;
+        }
+
+        .console {
+            background: #000;
+            color: #00ff00;
+            font-family: monospace;
+            padding: 10px;
+            height: 100px;
+            overflow-y: auto;
+            border-radius: 4px;
+            font-size: 0.85em;
+        }
+
+        /* Module 3: Heat-map */
+        .route-bar {
+            display: flex;
+            height: 30px;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .segment {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75em;
+            font-weight: bold;
+            color: #000;
+        }
+
+        /* Module 4: Heat Warning */
+        .flag-box {
+            text-align: center;
+            padding: 20px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 1.2em;
+            color: #000;
+            transition: 0.3s;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header-bar">
+        <div>
+            <h1>VARITHON 2026</h1>
+            <small>Offline-First Health, Safety & Emergency Response Dashboard</small>
+        </div>
+        <div class="status-badge" id="net-status">🌐 Network: Checking...</div>
+    </div>
+
+    <div class="grid">
+
+        <!-- 01. OFFLINE HEALTH TAG -->
+        <div class="card">
+            <h2>01. Offline Health Tag</h2>
+            <p><small>Generates/Reads raw JSON tags without internet.</small></p>
+            
+            <label>Blood Group:</label>
+            <select id="tag-bg">
+                <option>O+</option><option>A+</option><option>B+</option><option>AB+</option>
+                <option>O-</option><option>A-</option><option>B-</option><option>AB-</option>
+            </select>
+
+            <label>Allergies / Meds:</label>
+            <input type="text" id="tag-meds" placeholder="e.g. Diabetics, Penicillin allergy">
+
+            <label>Emergency Contact:</label>
+            <input type="text" id="tag-contact" placeholder="+91 9876543210">
+
+            <button onclick="generateTag()">Generate Tag Payload</button>
+            
+            <div style="text-align: center;">
+                <div id="qrcode"></div>
+            </div>
+
+            <hr style="border-color: #333; margin: 15px 0;">
+            <button onclick="simulateScan()">📷 Simulate Scanning Wristband</button>
+            <div id="scan-result" style="margin-top: 10px; font-size: 0.9em;"></div>
+        </div>
+
+        <!-- 02. LORA MESH MEDICAL RELAY -->
+        <div class="card">
+            <h2>02. LoRa Mesh Medical Relay</h2>
+            <p><small>Simulates hop-by-hop packet transfer with zero cellular connectivity.</small></p>
+
+            <div class="mesh-container">
+                <div class="node" id="node-a">Camp A</div>
+                <span>➔</span>
+                <div class="node" id="node-b">Camp B</div>
+                <span>➔</span>
+                <div class="node" id="node-c">Camp C</div>
+                <span>➔</span>
+                <div class="node" id="node-ctrl">Control Room</div>
+            </div>
+
+            <label>Select Emergency Alert:</label>
+            <select id="lora-payload">
+                <option>REQ: Ambulance @ KM 120</option>
+                <option>ALERT: ORS Depleted @ Camp B</option>
+                <option>SOS: Heatstroke Critical Patient</option>
+            </select>
+
+            <button onclick="transmitMeshPacket()">Broadcast LoRa Packet</button>
+
+            <div class="console" id="lora-console">> LoRa Radio Mesh initialized on 868MHz...</div>
+        </div>
+
+        <!-- 03. PREDICTIVE INJURY HEAT-MAP -->
+        <div class="card">
+            <h2>03. Predictive Injury Heat-Map</h2>
+            <p><small>Anticipating high-risk stretches using historical Wari data.</small></p>
+            
+            <label>Route Distance (250 km Total):</label>
+            <div class="route-bar">
+                <div class="segment" style="background: var(--green);">0-50km</div>
+                <div class="segment" style="background: var(--yellow);">50-100km</div>
+                <div class="segment" style="background: var(--red);">100-150km</div>
+                <div class="segment" style="background: var(--yellow);">150-200km</div>
+                <div class="segment" style="background: var(--red);">200-250km</div>
+            </div>
+
+            <div style="margin-top: 15px; font-size: 0.85em;">
+                <p><strong>Predicted Spikes & Resource Allocation:</strong></p>
+                <ul>
+                    <li><strong>100–150 km:</strong> Blisters + Heat Exhaustion (Deploy extra ORS & Podiatry Kits)</li>
+                    <li><strong>200–250 km:</strong> Severe Dehydration (Pre-position Ambulances)</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- 04. ANALOG HEAT-WARNING SYSTEM -->
+        <div class="card">
+            <h2>04. Analog Heat-Warning System</h2>
+            <p><small>Driven by Wet-Bulb Temperature Sensor readings.</small></p>
+
+            <label>Simulated Wet-Bulb Temp (°C): <span id="temp-val">28</span>°C</label>
+            <input type="range" id="temp-slider" min="20" max="40" value="28" oninput="updateHeatWarning(this.value)">
+
+            <div class="flag-box" id="flag-box" style="background: var(--yellow);">
+                <div id="flag-status">YELLOW WARNING</div>
+                <small id="flag-desc" style="font-weight: normal; display: block; margin-top: 5px;">
+                    Rising heat stress. Slow down, seek shade, drink water.
+                </small>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- Network Status Tracker ---
+        function updateOnlineStatus() {
+            const badge = document.getElementById('net-status');
+            if (navigator.onLine) {
+                badge.innerHTML = "🌐 Network: Online (Syncing Ready)";
+                badge.style.borderColor = "#4caf50";
+            } else {
+                badge.innerHTML = "📡 Network: Offline (Local Mesh Active)";
+                badge.style.borderColor = "#ff9800";
+            }
+        }
+        window.addEventListener('online', updateOnlineStatus);
+        window.addEventListener('offline', updateOnlineStatus);
+        updateOnlineStatus();
+
+        // --- Module 1: Offline Health Tag ---
+        let currentPayload = "";
+        function generateTag() {
+            const bg = document.getElementById('tag-bg').value;
+            const meds = document.getElementById('tag-meds').value || "None";
+            const contact = document.getElementById('tag-contact').value || "N/A";
+
+            // Compact JSON format to store directly on QR/NFC
+            currentPayload = JSON.stringify({ B: bg, M: meds, C: contact });
+
+            const qrContainer = document.getElementById('qrcode');
+            qrContainer.innerHTML = "";
+            new QRCode(qrContainer, {
+                text: currentPayload,
+                width: 128,
+                height: 128
+            });
+        }
+        // Initialize default QR
+        generateTag();
+
+        function simulateScan() {
+            if (!currentPayload) return;
+            const data = JSON.parse(currentPayload);
+            const output = document.getElementById('scan-result');
+            output.innerHTML = `
+                <div style="background:#2a2a2a; padding:10px; border-radius:4px; border-left:4px solid var(--accent)">
+                    <strong>Offline Scan Success:</strong><br>
+                    • Blood Group: <span style="color:var(--accent);">${data.B}</span><br>
+                    • Meds/Allergies: ${data.M}<br>
+                    • Contact: ${data.C}
+                </div>
+            `;
+        }
+
+        // --- Module 2: LoRa Mesh Simulator ---
+        function transmitMeshPacket() {
+            const msg = document.getElementById('lora-payload').value;
+            const consoleBox = document.getElementById('lora-console');
+            const nodes = ['node-a', 'node-b', 'node-c', 'node-ctrl'];
+            
+            let step = 0;
+            consoleBox.innerHTML += `\n[TX START] Payload: "${msg}"`;
+            
+            const interval = setInterval(() => {
+                nodes.forEach(n => document.getElementById(n).classList.remove('active'));
+                
+                if (step < nodes.length) {
+                    document.getElementById(nodes[step]).classList.add('active');
+                    consoleBox.innerHTML += `\n Hop ${step + 1}: Relayed via ${nodes[step].toUpperCase()}`;
+                    consoleBox.scrollTop = consoleBox.scrollHeight;
+                    step++;
+                } else {
+                    clearInterval(interval);
+                    consoleBox.innerHTML += `\n[DELIVERED] Control Room acknowledged packet.`;
+                    consoleBox.scrollTop = consoleBox.scrollHeight;
+                }
+            }, 600);
+        }
+
+        // --- Module 4: Analog Heat Warning ---
+        function updateHeatWarning(temp) {
+            document.getElementById('temp-val').innerText = temp;
+            const flagBox = document.getElementById('flag-box');
+            const flagStatus = document.getElementById('flag-status');
+            const flagDesc = document.getElementById('flag-desc');
+
+            if (temp < 26) {
+                flagBox.style.background = "var(--green)";
+                flagStatus.innerText = "GREEN FLAG: SAFE";
+                flagDesc.innerText = "Normal conditions. Maintain standard pace and hydration.";
+            } else if (temp >= 26 && temp <= 32) {
+                flagBox.style.background = "var(--yellow)";
+                flagStatus.innerText = "YELLOW FLAG: CAUTION";
+                flagDesc.innerText = "Rising heat stress. Slow down, seek shade, drink water often.";
+            } else {
+                flagBox.style.background = "var(--red)";
+                flagStatus.innerText = "RED FLAG: DANGER";
+                flagDesc.innerText = "Extreme heat! Rest under cover; medical camps on standby.";
+            }
+        }
+    </script>
+</body>
+</html>
